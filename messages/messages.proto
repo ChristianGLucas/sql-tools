@@ -1,0 +1,271 @@
+// This file defines the data contracts (messages) for your Axiom package.
+// Every node's --input and --output refers to a message defined here.
+//
+// Run `axiom create message <Name>` to scaffold a new message below.
+// Run `axiom generate` to compile these definitions into language bindings in gen/.
+//
+// DOCUMENTATION
+//   Comments written directly above a message or field declaration are extracted
+//   automatically at publish time and shown in the Axiom registry as documentation.
+//   Write your descriptions there — no separate doc files needed.
+//
+//   Leading comment  (no blank line before the declaration) → registry description ✓
+//   Detached comment (blank line before the declaration)    → ignored by registry  ✗
+//
+// This file is yours to edit. Axiom only appends new message blocks — it never
+// overwrites or removes content you have written.
+
+syntax = "proto3";
+
+package christiangeorgelucas.sql_tools;
+
+// A structured parse error surfaced when SQL text does not parse cleanly
+// under the selected dialect. Every node in this package returns one of
+// these instead of guessing at malformed input or crashing.
+message SqlParseError {
+  // Human-readable parser error message.
+  string message = 1;
+  // 1-based line number of the error, when known (0 if unavailable).
+  int32 line = 2;
+  // 1-based column number of the error, when known (0 if unavailable).
+  int32 column = 3;
+  // 0-based character offset of the error into the input, when known (-1 if unavailable).
+  int32 offset = 4;
+}
+
+// Canonical input for nodes that operate on a single SQL statement (or,
+// where a node says so, a script of statements). `dialect` selects the SQL
+// grammar used to parse `sql`; leave empty to default to "mysql". Supported
+// values: mysql, postgresql, sqlite, mariadb, bigquery, db2, hive,
+// transactsql, flinksql, snowflake, noql, redshift, athena, trino. Common
+// aliases (postgres, mssql, tsql) are accepted and normalized.
+message SqlStatementInput {
+  string sql = 1;
+  string dialect = 2;
+}
+
+// Input for FormatSql: a SQL statement plus pretty-printing options.
+message FormatSqlInput {
+  string sql = 1;
+  // Same dialect vocabulary as SqlStatementInput; defaults to "mysql".
+  string dialect = 2;
+  // Number of spaces (or tab stops when use_tabs=true) per indent level. Defaults to 2.
+  int32 indent_size = 3;
+  // Use tab characters for indentation instead of spaces.
+  bool use_tabs = 4;
+  // "upper", "lower", or "preserve" (default "preserve") — casing applied to SQL keywords.
+  string keyword_case = 5;
+  // Blank lines inserted between statements when formatting a multi-statement script. Defaults to 1.
+  int32 lines_between_queries = 6;
+}
+
+// Output of FormatSql.
+message FormatSqlOutput {
+  bool valid = 1;
+  SqlParseError error = 2;
+  string formatted_sql = 3;
+}
+
+// Output of MinifySql.
+message MinifySqlOutput {
+  bool valid = 1;
+  SqlParseError error = 2;
+  string minified_sql = 3;
+}
+
+// Output of IdentifyStatementType.
+message IdentifyStatementTypeOutput {
+  bool valid = 1;
+  SqlParseError error = 2;
+  // Lowercase statement kind as reported by the parser, e.g. "select",
+  // "insert", "update", "delete", "create", "alter", "drop", "truncate".
+  string statement_type = 3;
+}
+
+// Output of ParseToAst.
+message ParseToAstOutput {
+  bool valid = 1;
+  SqlParseError error = 2;
+  // The parsed abstract syntax tree(s), serialized as JSON text. Always a
+  // JSON array — one element per statement — even for a single-statement
+  // input, so the shape never depends on how many statements were given.
+  string ast_json = 3;
+}
+
+// One table reference discovered in a statement.
+message TableRef {
+  // The clause the table was visited in: "select", "insert", "update", or "delete".
+  string operation = 1;
+  // Database/schema qualifier, empty when not qualified in the SQL.
+  string database = 2;
+  string table = 3;
+}
+
+// Output of ExtractTables.
+message ExtractTablesOutput {
+  bool valid = 1;
+  SqlParseError error = 2;
+  repeated TableRef tables = 3;
+}
+
+// One column reference discovered in a statement.
+message ColumnRef {
+  // The clause the column was visited in: "select", "insert", "update", or "delete".
+  string operation = 1;
+  // Owning table, "null" when the parser could not resolve it unambiguously.
+  string table = 2;
+  string column = 3;
+}
+
+// Output of ExtractColumns.
+message ExtractColumnsOutput {
+  bool valid = 1;
+  SqlParseError error = 2;
+  repeated ColumnRef columns = 3;
+}
+
+// One node of a structured WHERE-clause predicate tree. Boolean
+// combinators ("and" / "or" / "not") hold their operands in `children`;
+// leaf nodes ("comparison") hold rendered SQL text for each operand in
+// `left`/`right`. `raw` always holds the exact SQL text of this subtree,
+// re-derived by the parser's own serializer, so nothing is guessed.
+message Predicate {
+  // "and", "or", "not", or "comparison".
+  string kind = 1;
+  // For "comparison": the operator, e.g. "=", ">", "LIKE", "IN", "BETWEEN", "IS", "IS NOT".
+  string operator = 2;
+  // For "comparison": left operand, rendered as SQL text.
+  string left = 3;
+  // For "comparison": right operand, rendered as SQL text.
+  string right = 4;
+  repeated Predicate children = 5;
+  // Exact SQL text of this subtree.
+  string raw = 6;
+}
+
+// Output of ExtractWhereConditions.
+message ExtractWhereConditionsOutput {
+  bool valid = 1;
+  SqlParseError error = 2;
+  bool has_where = 3;
+  Predicate where = 4;
+}
+
+// One JOIN discovered in a statement's FROM clause.
+message JoinInfo {
+  // e.g. "INNER JOIN", "LEFT JOIN", "RIGHT JOIN", "FULL JOIN", "CROSS JOIN".
+  string join_type = 1;
+  // The table being joined in (the right-hand side of this join step).
+  string table = 2;
+  string alias = 3;
+  // ON-condition rendered as SQL text; empty when the join used USING(...) or has no condition (e.g. CROSS JOIN).
+  string on_condition = 4;
+  // Column names from a USING(...) clause, when present instead of ON.
+  repeated string using_columns = 5;
+}
+
+// Output of ListJoins.
+message ListJoinsOutput {
+  bool valid = 1;
+  SqlParseError error = 2;
+  repeated JoinInfo joins = 3;
+}
+
+// One column in a SELECT projection.
+message ProjectionColumn {
+  // The column expression rendered as SQL text (e.g. "COUNT(*)", "a.id", "t.*").
+  string expression = 1;
+  // Output alias from an AS clause, empty when none.
+  string alias = 2;
+  // True when this entry is a star or qualified-star projection (e.g. "*", "t.*").
+  bool is_star = 3;
+}
+
+// Output of ExtractSelectProjection.
+message ExtractSelectProjectionOutput {
+  bool valid = 1;
+  SqlParseError error = 2;
+  repeated ProjectionColumn columns = 3;
+}
+
+// Input for DetectDialect: try parsing one statement under several candidate dialects.
+message DetectDialectInput {
+  string sql = 1;
+  // Dialects to try, from the SqlStatementInput vocabulary. Empty means "try every supported dialect".
+  repeated string candidate_dialects = 2;
+}
+
+// One dialect parse attempt made by DetectDialect.
+message DialectAttempt {
+  string dialect = 1;
+  bool valid = 2;
+  // Populated when valid is false.
+  string error_message = 3;
+}
+
+// Output of DetectDialect.
+message DetectDialectOutput {
+  // Dialects under which the statement parsed successfully.
+  repeated string matching_dialects = 1;
+  // Every dialect tried, with its individual result.
+  repeated DialectAttempt attempts = 2;
+}
+
+// Output of ValidateSyntax.
+message ValidateSyntaxOutput {
+  bool valid = 1;
+  SqlParseError error = 2;
+}
+
+// Output of SplitStatements.
+message SplitStatementsOutput {
+  bool valid = 1;
+  SqlParseError error = 2;
+  // Individual statements, each the exact SQL substring from the input script (trailing semicolon excluded).
+  repeated string statements = 3;
+  int32 count = 4;
+}
+
+// One CTE (Common Table Expression) discovered in a statement's WITH clause.
+message CteInfo {
+  string name = 1;
+  // Explicit column list from WITH name(col1, col2) AS (...), empty when not given.
+  repeated string columns = 2;
+  // The CTE body, rendered back to SQL text.
+  string body_sql = 3;
+  // Tables referenced inside the CTE body.
+  repeated string referenced_tables = 4;
+}
+
+// Output of ExtractCtes.
+message ExtractCtesOutput {
+  bool valid = 1;
+  SqlParseError error = 2;
+  repeated CteInfo ctes = 3;
+}
+
+// One ORDER BY entry.
+message OrderByItem {
+  // The sort expression, rendered as SQL text.
+  string expression = 1;
+  // "ASC" or "DESC".
+  string direction = 2;
+}
+
+// The statement's LIMIT/OFFSET clause, when present.
+message LimitInfo {
+  bool has_limit = 1;
+  int64 row_count = 2;
+  bool has_offset = 3;
+  int64 offset = 4;
+}
+
+// Output of ExtractOrderGroupLimit.
+message ExtractOrderGroupLimitOutput {
+  bool valid = 1;
+  SqlParseError error = 2;
+  // GROUP BY expressions, rendered as SQL text.
+  repeated string group_by = 3;
+  repeated OrderByItem order_by = 4;
+  LimitInfo limit = 5;
+}

@@ -1,0 +1,61 @@
+name: christiangeorgelucas/sql-tools
+version: 0.1.0
+language: typescript
+description: Deterministic SQL text inspection — parse, format, minify, and extract structure (tables, columns, joins, predicates, CTEs, projections) from SQL statements across many dialects, powered by node-sql-parser and sql-formatter. Never executes a query.
+nodes:
+    - name: FormatSql
+      description: Pretty-print a SQL statement under a chosen dialect with configurable indentation, tab/space, keyword casing, and blank-line spacing.
+      input: FormatSqlInput
+      output: FormatSqlOutput
+    - name: MinifySql
+      description: Parse a SQL statement and re-serialize it to a compact, whitespace-minimal canonical form under the given dialect.
+      input: SqlStatementInput
+      output: MinifySqlOutput
+    - name: IdentifyStatementType
+      description: Parse a SQL statement and report its statement kind (select, insert, update, delete, create, alter, drop, etc.).
+      input: SqlStatementInput
+      output: IdentifyStatementTypeOutput
+    - name: ParseToAst
+      description: Parse a SQL statement (or multi-statement script) into its full abstract syntax tree, serialized as JSON.
+      input: SqlStatementInput
+      output: ParseToAstOutput
+    - name: ExtractTables
+      description: Extract every table (with database qualifier and the clause it was referenced in) visited by a SQL statement.
+      input: SqlStatementInput
+      output: ExtractTablesOutput
+    - name: ExtractColumns
+      description: Extract every column (with owning table and the clause it was referenced in) visited by a SQL statement.
+      input: SqlStatementInput
+      output: ExtractColumnsOutput
+    - name: ExtractWhereConditions
+      description: Extract a statement's WHERE-clause predicates as a structured AND/OR/comparison tree, with SQL text for each operand.
+      input: SqlStatementInput
+      output: ExtractWhereConditionsOutput
+    - name: ListJoins
+      description: 'List every explicit JOIN in a statement''s FROM clause: join type, joined table/alias, and its ON or USING condition.'
+      input: SqlStatementInput
+      output: ListJoinsOutput
+    - name: ExtractSelectProjection
+      description: Extract the columns of a SELECT statement's projection list, with their rendered expression and output alias.
+      input: SqlStatementInput
+      output: ExtractSelectProjectionOutput
+    - name: DetectDialect
+      description: Attempt to parse a SQL statement under a set of candidate dialects (or every supported dialect) and report which ones accept it.
+      input: DetectDialectInput
+      output: DetectDialectOutput
+    - name: ValidateSyntax
+      description: Validate that a SQL statement is syntactically well-formed under a given dialect; on failure, report a structured parse error with line/column location.
+      input: SqlStatementInput
+      output: ValidateSyntaxOutput
+    - name: SplitStatements
+      description: Split a multi-statement SQL script (semicolon-separated) into its individual statements, preserving each statement's original source text.
+      input: SqlStatementInput
+      output: SplitStatementsOutput
+    - name: ExtractCtes
+      description: 'Extract every CTE (WITH-clause) defined by a statement: its name, explicit column list, body SQL, and the tables the body references.'
+      input: SqlStatementInput
+      output: ExtractCtesOutput
+    - name: ExtractOrderGroupLimit
+      description: Extract a statement's GROUP BY expressions, ORDER BY items (with direction), and LIMIT/OFFSET values.
+      input: SqlStatementInput
+      output: ExtractOrderGroupLimitOutput
