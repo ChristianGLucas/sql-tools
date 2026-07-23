@@ -1,6 +1,6 @@
 # sql-tools
 
-Deterministic SQL text inspection for the [Axiom](https://axiom.dev) marketplace
+Deterministic SQL text inspection for the [Axiom](https://axiomide.com) marketplace
 (handle: `christiangeorgelucas`). Parses, formats, and extracts structure from
 SQL statements across many dialects — **it never executes a query or connects
 to a database**; every node is a pure, stateless text/structure transform over
