@@ -1,5 +1,5 @@
 name: christiangeorgelucas/sql-tools
-version: 0.1.0
+version: 0.1.1
 language: typescript
 description: Deterministic SQL text inspection — parse, format, minify, and extract structure (tables, columns, joins, predicates, CTEs, projections) from SQL statements across many dialects, powered by node-sql-parser and sql-formatter. Never executes a query.
 nodes:

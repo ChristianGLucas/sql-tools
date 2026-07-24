@@ -10,11 +10,9 @@ import { Parser } from 'node-sql-parser';
 import { SqlParseError } from '../gen/messages_pb';
 
 // --- Input-surface safety bounds ------------------------------------------
-
-// A single SQL input (statement or multi-statement script) larger than this
-// is rejected before it reaches the parser. 300 KB comfortably covers real
-// hand-written queries and large generated migration scripts.
-export const MAX_SQL_LENGTH = 300_000;
+//
+// Payload size is the platform's job, not this package's. What remains is a
+// genuine stack-safety bound, not a size guard — see MAX_PAREN_DEPTH below.
 
 // node-sql-parser's grammar is a recursive-descent (PEG.js) parser: deeply
 // nested parentheses recurse the JS call stack and can throw a native
@@ -29,24 +27,15 @@ export const MAX_PAREN_DEPTH = 100;
 // one class so buildParseError() can recognize all of them with one check.
 export class SqlInputError extends Error {}
 export class EmptySqlError extends SqlInputError {}
-export class InputTooLargeError extends SqlInputError {}
 export class InputTooDeepError extends SqlInputError {}
 export class NoStatementError extends SqlInputError {}
 
 /**
- * Throws EmptySqlError / InputTooLargeError / InputTooDeepError if `sql` is
- * blank or exceeds the bounds above. Every node calls this before doing
- * anything else with its input.
+ * Throws EmptySqlError / InputTooDeepError if `sql` is blank or nests
+ * parentheses deep enough to risk a native stack overflow. Every node calls
+ * this before doing anything else with its input.
  */
 export function checkInputBounds(sql: string): void {
-  // Check the cheap length bound before anything that scans the string
-  // (including trim()), so an oversized input is rejected in O(1) rather
-  // than after an O(n) pass.
-  if (sql.length > MAX_SQL_LENGTH) {
-    throw new InputTooLargeError(
-      `input SQL is ${sql.length} characters, which exceeds the maximum of ${MAX_SQL_LENGTH}`
-    );
-  }
   if (sql.trim() === '') {
     throw new EmptySqlError('input SQL is empty');
   }
